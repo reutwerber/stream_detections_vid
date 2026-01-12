@@ -16,6 +16,8 @@ def reader_proc(
     shape: tuple[int, int, int],
     dtype_str: str,
     num_slots: int) -> None:
+
+    # capture video
     cap = cv2.VideoCapture(video_path)
     if not cap.isOpened():
         stop.set()

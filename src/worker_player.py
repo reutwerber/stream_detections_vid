@@ -9,10 +9,8 @@ from multiprocessing.synchronize import Event
 from .utils import ms_to_hhmmss_ms
 from .worker_reader import SENTINEL
 
-def blur_boxes(frame, boxes, ksize=31):
+def blur_boxes(frame, boxes):
     h_img, w_img = frame.shape[:2]
-    if ksize % 2 == 0:
-        ksize += 1  # must be odd
 
     for (x, y, w, h) in boxes:
         # Clamp to image bounds (important!)
@@ -25,7 +23,7 @@ def blur_boxes(frame, boxes, ksize=31):
             continue
 
         roi = frame[y0:y1, x0:x1]
-        frame[y0:y1, x0:x1] = cv2.GaussianBlur(roi, (ksize, ksize), 0)
+        frame[y0:y1, x0:x1] = cv2.GaussianBlur(roi, (31, 31), 0)
 
     return frame
 
@@ -59,7 +57,7 @@ def player_proc(
                 stop.set()
                 break
 
-            frame_id, pts_ms, slot_id, boxes = item
+            _, pts_ms, slot_id, boxes = item
 
             now = time.monotonic()
             if base_real is None:
@@ -84,7 +82,7 @@ def player_proc(
                 cv2.rectangle(frame, (x, y), (x + w, y + h), (0, 255, 255), 2)
 
             # blur all detections
-            blur_boxes(frame, boxes, ksize=31)
+            blur_boxes(frame, boxes)
 
             cv2.imshow("blurred video", frame)
             cv2.waitKey(1)
