@@ -3,8 +3,7 @@ import cv2
 import numpy as np
 import imutils
 from multiprocessing import shared_memory
-
-SENTINEL = None
+from .worker_reader import SENTINEL
 
 
 def process_proc(
@@ -35,8 +34,8 @@ def process_proc(
             except queue.Empty:
                 continue
 
+            # propagate end-of-stream
             if item is SENTINEL:
-                # propagate end-of-stream
                 q_out.put(SENTINEL)
                 break
 
@@ -69,7 +68,7 @@ def process_proc(
 
                 prev_gray = gray.copy()
 
-            # Send metadata + detections (no frame copy)
+            # Send metadata + detections
             q_out.put((frame_id, pts_ms, slot_id, boxes))
 
     finally:

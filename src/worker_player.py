@@ -5,8 +5,8 @@ import numpy as np
 import logging
 from multiprocessing import shared_memory
 from .utils import ms_to_hhmmss_ms
+from .worker_reader import SENTINEL
 
-SENTINEL = None
 
 def blur_boxes(frame, boxes, ksize=31):
     h_img, w_img = frame.shape[:2]
@@ -50,6 +50,7 @@ def player_proc(q_in, free_slots, stop, shm_name, shape, dtype_str, num_slots: i
                 continue
 
             if item is SENTINEL:
+                stop.set()
                 break
 
             frame_id, pts_ms, slot_id, boxes = item

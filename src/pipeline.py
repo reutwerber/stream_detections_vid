@@ -4,11 +4,9 @@ import numpy as np
 import multiprocessing as mp
 from multiprocessing import shared_memory
 
-from .worker_reader import reader_proc, SENTINEL as SENTINEL_R
-from .worker_process import process_proc, SENTINEL as SENTINEL_P
-from .worker_player import player_proc, SENTINEL as SENTINEL_D
-
-SENTINEL = None
+from .worker_reader import reader_proc, SENTINEL
+from .worker_process import process_proc
+from .worker_player import player_proc
 
 
 def probe_video_shape_dtype(video_path: str):
@@ -61,12 +59,11 @@ def run(video_path: str, num_slots: int = 60):
 
     try:
         while True:
-            if not player.is_alive():
+            if not player.is_alive(): # normal exit
                 stop.set()
                 break
-            if not reader.is_alive() or not worker.is_alive():
+            if not reader.is_alive() or not worker.is_alive(): # exit with error
                 stop.set()
-                # ensure player unblocks
                 try:
                     q_p2d.put_nowait(SENTINEL)
                 except Exception:
