@@ -14,16 +14,10 @@ def process_proc(
     shm_name: str,
     shape: tuple[int, int, int],
     dtype_str: str,
-    num_slots: int,
-    min_area: int = 500,
+    num_slots: int
 ) -> None:
-    """
-    Motion-based detection using frame differencing.
-    Emits bounding boxes (x, y, w, h) for moving objects.
-    """
-    dtype = np.dtype(dtype_str)
-
     shm = shared_memory.SharedMemory(name=shm_name)
+    dtype = np.dtype(dtype_str)
     ring = np.ndarray((num_slots, *shape), dtype=dtype, buffer=shm.buf)
 
     prev_gray = None
@@ -42,7 +36,8 @@ def process_proc(
 
             frame_id, pts_ms, slot_id = item
 
-            frame = ring[slot_id] # Read frame directly from shared memory
+            # detect moving objects
+            frame = ring[slot_id] # read frame directly from shared memory
             gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
 
             if prev_gray is None:
@@ -59,14 +54,14 @@ def process_proc(
                 boxes = []
                 for c in cnts:
                     area = cv2.contourArea(c)
-                    if area < min_area:
+                    if area < 500:
                         continue
                     x, y, w, h = cv2.boundingRect(c)
                     boxes.append((x, y, w, h))
 
                 prev_gray = gray.copy()
 
-            # Send metadata + detections
+            # send metadata + detections
             q_out.put((frame_id, pts_ms, slot_id, boxes))
 
     finally:

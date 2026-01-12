@@ -25,9 +25,9 @@ def reader_proc(
 
         raise RuntimeError(f"Failed to open video: {video_path}")
 
-    dtype = np.dtype(dtype_str)
-
+    # write frame to shared memory
     shm = shared_memory.SharedMemory(name=shm_name)
+    dtype = np.dtype(dtype_str)
     ring = np.ndarray((num_slots, *shape), dtype=dtype, buffer=shm.buf)
 
     frame_id = 0
