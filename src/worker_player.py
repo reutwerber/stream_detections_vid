@@ -8,6 +8,26 @@ from .utils import ms_to_hhmmss_ms
 
 SENTINEL = None
 
+def blur_boxes(frame, boxes, ksize=31):
+    h_img, w_img = frame.shape[:2]
+    if ksize % 2 == 0:
+        ksize += 1  # must be odd
+
+    for (x, y, w, h) in boxes:
+        # Clamp to image bounds (important!)
+        x0 = max(0, x)
+        y0 = max(0, y)
+        x1 = min(w_img, x + w)
+        y1 = min(h_img, y + h)
+
+        if x1 <= x0 or y1 <= y0:
+            continue
+
+        roi = frame[y0:y1, x0:x1]
+        frame[y0:y1, x0:x1] = cv2.GaussianBlur(roi, (ksize, ksize), 0)
+
+    return frame
+
 
 def player_proc(q_in, free_slots, stop, shm_name, shape, dtype_str, num_slots: int, window_name="Video"):
     cv2.namedWindow(window_name, cv2.WINDOW_NORMAL)
@@ -55,6 +75,9 @@ def player_proc(q_in, free_slots, stop, shm_name, shape, dtype_str, num_slots: i
             # draw boxes + centers
             for (x, y, w, h) in boxes:
                 cv2.rectangle(frame, (x, y), (x + w, y + h), (0, 255, 255), 2)
+
+            # blur all detections
+            blur_boxes(frame, boxes, ksize=31)
 
             cv2.imshow(window_name, frame)
             cv2.waitKey(1)
