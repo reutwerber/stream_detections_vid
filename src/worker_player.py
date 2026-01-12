@@ -4,12 +4,12 @@ import cv2
 import numpy as np
 import logging
 from multiprocessing import shared_memory
-
 from .utils import ms_to_hhmmss_ms
 
 SENTINEL = None
 
-def player_proc(q, free_slots, stop, shm_name, shape, dtype_str, num_slots: int, window_name="Video"):
+
+def player_proc(q_in, free_slots, stop, shm_name, shape, dtype_str, num_slots: int, window_name="Video"):
     cv2.namedWindow(window_name, cv2.WINDOW_NORMAL)
 
     dtype = np.dtype(dtype_str)
@@ -23,7 +23,7 @@ def player_proc(q, free_slots, stop, shm_name, shape, dtype_str, num_slots: int,
         while not stop.is_set():
             t0 = time.monotonic()
             try:
-                item = q.get(timeout=0.5)
+                item = q_in.get(timeout=0.5)
             except queue.Empty:
                 waited_ms = (time.monotonic() - t0) * 1000.0
                 logging.warning(f"Playback stalled: waited {waited_ms:.1f} ms for next frame")
@@ -32,7 +32,7 @@ def player_proc(q, free_slots, stop, shm_name, shape, dtype_str, num_slots: int,
             if item is SENTINEL:
                 break
 
-            _frame_id, pts_ms, slot_id = item
+            frame_id, pts_ms, slot_id, boxes = item
 
             now = time.monotonic()
             if base_real is None:
@@ -44,14 +44,22 @@ def player_proc(q, free_slots, stop, shm_name, shape, dtype_str, num_slots: int,
             if delay > 0:
                 time.sleep(delay)
 
+            # Copy for drawing (don’t scribble into shared memory)
             frame = ring[slot_id].copy()
+
+            # timestamp
             timestamp_str = ms_to_hhmmss_ms(pts_ms)
             cv2.putText(frame, timestamp_str, (20, 40),
                         cv2.FONT_HERSHEY_SIMPLEX, 1.0, (0, 255, 0), 2, cv2.LINE_AA)
 
+            # draw boxes + centers
+            for (x, y, w, h) in boxes:
+                cv2.rectangle(frame, (x, y), (x + w, y + h), (0, 255, 255), 2)
+
             cv2.imshow(window_name, frame)
             cv2.waitKey(1)
 
+            # release slot back to reader
             free_slots.put(slot_id)
 
     finally:
