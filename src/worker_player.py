@@ -1,5 +1,17 @@
 import time
 import queue
+
+# fix for Windows high-DPI displays
+import ctypes
+
+try:
+    ctypes.windll.shcore.SetProcessDpiAwareness(2)  # PER_MONITOR_AWARE
+except Exception:
+    try:
+        ctypes.windll.user32.SetProcessDPIAware()
+    except Exception:
+        pass
+
 import cv2
 import numpy as np
 import logging
@@ -13,7 +25,7 @@ def blur_boxes(frame, boxes):
     h_img, w_img = frame.shape[:2]
 
     for (x, y, w, h) in boxes:
-        # Clamp to image bounds (important!)
+        # Clamp to image bounds
         x0 = max(0, x)
         y0 = max(0, y)
         x1 = min(w_img, x + w)
@@ -69,7 +81,7 @@ def player_proc(
             if delay > 0:
                 time.sleep(delay)
 
-            # Copy for drawing (don’t scribble into shared memory)
+            # copy for drawing
             frame = ring[slot_id].copy()
 
             # timestamp
@@ -84,7 +96,10 @@ def player_proc(
             # blur all detections
             blur_boxes(frame, boxes)
 
-            cv2.imshow("blurred video", frame)
+            # stream video frame by frame
+            window_name = "blurred video"
+            cv2.namedWindow(window_name, cv2.WINDOW_AUTOSIZE)
+            cv2.imshow(window_name, frame)
             cv2.waitKey(1)
 
             # release slot back to reader
