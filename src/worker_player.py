@@ -3,10 +3,11 @@ import queue
 import cv2
 import numpy as np
 import logging
+import multiprocessing as mp
 from multiprocessing import shared_memory
+from multiprocessing.synchronize import Event
 from .utils import ms_to_hhmmss_ms
 from .worker_reader import SENTINEL
-
 
 def blur_boxes(frame, boxes, ksize=31):
     h_img, w_img = frame.shape[:2]
@@ -29,9 +30,14 @@ def blur_boxes(frame, boxes, ksize=31):
     return frame
 
 
-def player_proc(q_in, free_slots, stop, shm_name, shape, dtype_str, num_slots: int, window_name="Video"):
-    cv2.namedWindow(window_name, cv2.WINDOW_NORMAL)
-
+def player_proc(
+    q_in: mp.Queue, # FrameWithDetections
+    free_slots: mp.Queue, # int
+    stop: Event,
+    shm_name: str,
+    shape: tuple[int, int, int],
+    dtype_str: str,
+    num_slots: int) -> None:
     dtype = np.dtype(dtype_str)
     shm = shared_memory.SharedMemory(name=shm_name)
     ring = np.ndarray((num_slots, *shape), dtype=dtype, buffer=shm.buf)
@@ -73,14 +79,14 @@ def player_proc(q_in, free_slots, stop, shm_name, shape, dtype_str, num_slots: i
             cv2.putText(frame, timestamp_str, (20, 40),
                         cv2.FONT_HERSHEY_SIMPLEX, 1.0, (0, 255, 0), 2, cv2.LINE_AA)
 
-            # draw boxes + centers
+            # draw boxes
             for (x, y, w, h) in boxes:
                 cv2.rectangle(frame, (x, y), (x + w, y + h), (0, 255, 255), 2)
 
             # blur all detections
             blur_boxes(frame, boxes, ksize=31)
 
-            cv2.imshow(window_name, frame)
+            cv2.imshow("blurred video", frame)
             cv2.waitKey(1)
 
             # release slot back to reader

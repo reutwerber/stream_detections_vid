@@ -2,14 +2,24 @@ import queue
 import cv2
 import numpy as np
 from multiprocessing import shared_memory
+import multiprocessing as mp
+from multiprocessing.synchronize import Event
 
 SENTINEL = None
 
-def reader_proc(video_path, q, free_slots, stop, shm_name, shape, dtype_str, num_slots: int):
+def reader_proc(
+    video_path: str,
+    q_out: mp.Queue, # FrameMeta
+    free_slots: mp.Queue, # int
+    stop: Event,
+    shm_name: str,
+    shape: tuple[int, int, int],
+    dtype_str: str,
+    num_slots: int) -> None:
     cap = cv2.VideoCapture(video_path)
     if not cap.isOpened():
         stop.set()
-        q.put_nowait(SENTINEL)
+        q_out.put_nowait(SENTINEL)
 
         raise RuntimeError(f"Failed to open video: {video_path}")
 
@@ -32,13 +42,13 @@ def reader_proc(video_path, q, free_slots, stop, shm_name, shape, dtype_str, num
 
             ring[slot_id][:] = frame
             pts_ms = cap.get(cv2.CAP_PROP_POS_MSEC)
-            q.put((frame_id, pts_ms, slot_id))
+            q_out.put((frame_id, pts_ms, slot_id))
             frame_id += 1
 
     finally:
         cap.release()
         try:
-            q.put(SENTINEL)
+            q_out.put(SENTINEL)
         except Exception:
             pass
         shm.close()

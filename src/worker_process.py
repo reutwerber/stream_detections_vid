@@ -2,20 +2,21 @@ import queue
 import cv2
 import numpy as np
 import imutils
+import multiprocessing as mp
 from multiprocessing import shared_memory
+from multiprocessing.synchronize import Event
 from .worker_reader import SENTINEL
 
-
 def process_proc(
-    q_in, # from reader: (frame_id, pts_ms, slot_id)
-    q_out, # to player:  (frame_id, pts_ms, slot_id, boxes)
-    stop,
+    q_in: mp.Queue, # FrameMeta
+    q_out: mp.Queue, # FrameWithDetections
+    stop: Event,
     shm_name: str,
-    shape,
+    shape: tuple[int, int, int],
     dtype_str: str,
     num_slots: int,
     min_area: int = 500,
-):
+) -> None:
     """
     Motion-based detection using frame differencing.
     Emits bounding boxes (x, y, w, h) for moving objects.
@@ -41,10 +42,7 @@ def process_proc(
 
             frame_id, pts_ms, slot_id = item
 
-            # Read frame directly from shared memory (view)
-            frame = ring[slot_id]
-
-            # Convert to gray
+            frame = ring[slot_id] # Read frame directly from shared memory
             gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
 
             if prev_gray is None:
